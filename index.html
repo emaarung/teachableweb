@@ -1,0 +1,104 @@
+<!DOCTYPE html> 
+<html> 
+<head> 
+<meta charset="UTF-8"> 
+<title>Teachable Machine Webcam</title> 
+</head> 
+<body> 
+<h1>Deteksi Wajah</h1> 
+
+<!-- ✅ PASTIKAN BUTTON MEMANGGIL FUNCTION YANG BENAR -->
+<button type="button" onclick="startCamera()">Mulai Kamera</button> 
+
+<div>
+    <canvas id="canvas" width="200" height="200" style="border: 1px solid black;"></canvas>
+</div> 
+<div id="label-container"></div> 
+
+<!-- ✅ LOAD LIBRARY DENGAN BENAR -->
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script> 
+
+<script type="text/javascript">
+// ✅ LINK MODEL ANDA - GANTI DENGAN MILIK ANDA
+const URL = "https://teachablemachine.withgoogle.com/models/FxY2sF72OV/";
+
+let model, webcam, maxPredictions;
+
+// ✅ FUNCTION YANG DIPANGGIL OLEH TOMBOL
+function startCamera() {
+    console.log("Tombol diklik!");
+    init(); // Panggil function init
+}
+
+async function init() { 
+    console.log("Init mulai...");
+    
+    try {
+        // Load model
+        const modelURL = URL + "model.json"; 
+        const metadataURL = URL + "metadata.json"; 
+        
+        console.log("Loading model dari:", modelURL);
+        model = await tmImage.load(modelURL, metadataURL); 
+        maxPredictions = model.getTotalClasses();
+        console.log("Model loaded, jumlah kelas:", maxPredictions);
+
+        // Setup webcam
+        const flip = true; 
+        webcam = new tmImage.Webcam(200, 200, flip); 
+        await webcam.setup(); 
+        await webcam.play(); 
+
+        // Tambahkan canvas ke halaman
+        const canvas = document.getElementById("canvas");
+        canvas.getContext("2d").drawImage(webcam.canvas, 0, 0, 200, 200);
+        
+        document.getElementById("canvas").appendChild(webcam.canvas);
+
+        // Setup container untuk hasil
+        const labelContainer = document.getElementById("label-container");
+        labelContainer.innerHTML = ""; // Kosongkan dulu
+        
+        for (let i = 0; i < maxPredictions; i++) { 
+            const div = document.createElement("div");
+            div.id = "label-" + i;
+            labelContainer.appendChild(div);
+        }
+
+        // Mulai loop prediksi
+        console.log("Mulai loop...");
+        loop();
+        
+    } catch (error) {
+        console.error("Error di init:", error);
+        document.getElementById("label-container").innerHTML = "Error: " + error.message;
+    }
+} 
+
+async function loop() {
+    if (webcam) {
+        webcam.update(); 
+        await predict(); 
+        window.requestAnimationFrame(loop);
+    }
+}
+
+async function predict() {
+    if (model && webcam) {
+        try {
+            const prediction = await model.predict(webcam.canvas); 
+            const labelContainer = document.getElementById("label-container");
+            
+            for (let i = 0; i < maxPredictions; i++) { 
+                const classPrediction = prediction[i].className + ": " + 
+                    (prediction[i].probability * 100).toFixed(2) + "%"; 
+                document.getElementById("label-" + i).innerHTML = classPrediction;
+            }
+        } catch (error) {
+            console.error("Error predict:", error);
+        }
+    }
+}
+</script> 
+</body> 
+</html>
