@@ -6,99 +6,88 @@
 </head> 
 <body> 
 <h1>Deteksi Wajah</h1> 
-
-<!-- ✅ PASTIKAN BUTTON MEMANGGIL FUNCTION YANG BENAR -->
-<button type="button" onclick="startCamera()">Mulai Kamera</button> 
-
-<div>
-    <canvas id="canvas" width="200" height="200" style="border: 1px solid black;"></canvas>
-</div> 
+<button type="button" onclick="init()">Mulai Kamera</button> 
+<div><canvas id="canvas"></canvas></div> 
 <div id="label-container"></div> 
 
-<!-- ✅ LOAD LIBRARY DENGAN BENAR -->
-<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script> 
+<!-- ✅ LOAD LIBRARY DENGAN CARA YANG LEBIH AMAN -->
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.6/dist/teachablemachine-image.min.js"></script>
 
 <script type="text/javascript">
-// ✅ LINK MODEL ANDA - GANTI DENGAN MILIK ANDA
-const URL = "https://teachablemachine.withgoogle.com/models/FxY2sF72OV/";
-
-let model, webcam, maxPredictions;
-
-// ✅ FUNCTION YANG DIPANGGIL OLEH TOMBOL
-function startCamera() {
-    console.log("Tombol diklik!");
-    init(); // Panggil function init
+// ✅ TUNGGU LIBRARY LOAD DULU SEBELUM JALANKAN KODE
+function checkLibraryLoaded() {
+    if (typeof tmImage !== 'undefined') {
+        console.log("✅ Library Teachable Machine loaded!");
+        return true;
+    } else {
+        console.log("❌ Library belum loaded, coba lagi...");
+        setTimeout(checkLibraryLoaded, 500); // Cek lagi setelah 0.5 detik
+        return false;
+    }
 }
 
+// ✅ PANGGIL FUNGSI CHECK SAAT PAGE LOAD
+window.onload = function() {
+    checkLibraryLoaded();
+};
+
+const URL = "https://teachablemachine.withgoogle.com/models/FxY2sF72OV/"; 
+let model, webcam, labelContainer, maxPredictions; 
+ 
 async function init() { 
-    console.log("Init mulai...");
+    console.log("Tombol ditekan!");
+    
+    // ✅ CEK DULU APAKAH LIBRARY SUDAH READY
+    if (typeof tmImage === 'undefined') {
+        document.getElementById("label-container").innerHTML = "Error: Library belum loaded, tunggu sebentar...";
+        console.error("tmImage is undefined!");
+        return;
+    }
     
     try {
-        // Load model
+        console.log("Memulai load model...");
         const modelURL = URL + "model.json"; 
         const metadataURL = URL + "metadata.json"; 
-        
-        console.log("Loading model dari:", modelURL);
-        model = await tmImage.load(modelURL, metadataURL); 
-        maxPredictions = model.getTotalClasses();
-        console.log("Model loaded, jumlah kelas:", maxPredictions);
 
-        // Setup webcam
+        // ✅ PASTIKAN MENGGUNAKAN tmImage YANG SUDAH DILOAD
+        model = await tmImage.load(modelURL, metadataURL); 
+        maxPredictions = model.getTotalClasses(); 
+        console.log("Model loaded! Jumlah kelas:", maxPredictions);
+
         const flip = true; 
         webcam = new tmImage.Webcam(200, 200, flip); 
         await webcam.setup(); 
         await webcam.play(); 
+        window.requestAnimationFrame(loop); 
 
-        // Tambahkan canvas ke halaman
-        const canvas = document.getElementById("canvas");
-        canvas.getContext("2d").drawImage(webcam.canvas, 0, 0, 200, 200);
-        
-        document.getElementById("canvas").appendChild(webcam.canvas);
-
-        // Setup container untuk hasil
-        const labelContainer = document.getElementById("label-container");
-        labelContainer.innerHTML = ""; // Kosongkan dulu
-        
+        document.getElementById("canvas").appendChild(webcam.canvas); 
+        labelContainer = document.getElementById("label-container"); 
         for (let i = 0; i < maxPredictions; i++) { 
-            const div = document.createElement("div");
-            div.id = "label-" + i;
-            labelContainer.appendChild(div);
+            labelContainer.appendChild(document.createElement("div")); 
         }
-
-        // Mulai loop prediksi
-        console.log("Mulai loop...");
-        loop();
+        
+        console.log("✅ Kamera berhasil dijalankan!");
         
     } catch (error) {
-        console.error("Error di init:", error);
+        console.error("Error detail:", error);
         document.getElementById("label-container").innerHTML = "Error: " + error.message;
     }
 } 
-
-async function loop() {
-    if (webcam) {
-        webcam.update(); 
-        await predict(); 
-        window.requestAnimationFrame(loop);
-    }
-}
-
-async function predict() {
-    if (model && webcam) {
-        try {
-            const prediction = await model.predict(webcam.canvas); 
-            const labelContainer = document.getElementById("label-container");
-            
-            for (let i = 0; i < maxPredictions; i++) { 
-                const classPrediction = prediction[i].className + ": " + 
-                    (prediction[i].probability * 100).toFixed(2) + "%"; 
-                document.getElementById("label-" + i).innerHTML = classPrediction;
-            }
-        } catch (error) {
-            console.error("Error predict:", error);
-        }
-    }
-}
+ 
+async function loop() { 
+    webcam.update(); 
+    await predict(); 
+    window.requestAnimationFrame(loop); 
+} 
+ 
+async function predict() { 
+    const prediction = await model.predict(webcam.canvas); 
+    for (let i = 0; i < maxPredictions; i++) { 
+        const classPrediction = prediction[i].className + ": " + 
+        (prediction[i].probability * 100).toFixed(2) + "%"; 
+        labelContainer.childNodes[i].innerHTML = classPrediction; 
+    } 
+} 
 </script> 
 </body> 
 </html>
